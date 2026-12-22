@@ -7,8 +7,6 @@ import tkinter as tk
 # ============================================================
 # CONFIGURATION
 # ============================================================
-# The server's IP address — passed as a command-line argument
-# Usage: python client.py 192.168.1.10
 if len(sys.argv) < 2:
     print("Usage: python client.py <server_ip>")
     print("Example: python client.py 192.168.1.10")
@@ -18,6 +16,22 @@ SERVER_IP = sys.argv[1]
 SERVER_PORT = 5555
 
 # ============================================================
+# DARK THEME COLORS
+# ============================================================
+BG_DARK = "#1e1e2e"
+BG_MEDIUM = "#282840"
+BG_LIGHT = "#313150"
+BG_ENTRY = "#3b3b5c"
+FG_TEXT = "#e0e0f0"
+FG_DIM = "#8888aa"
+ACCENT = "#7c6ff7"
+ACCENT_HOVER = "#9b8aff"
+DANGER = "#e05566"
+CANVAS_BG = "#2b2b3d"
+CHAT_BG = "#232338"
+BORDER_COLOR = "#3d3d5c"
+
+# ============================================================
 # NETWORKING
 # ============================================================
 client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -25,7 +39,6 @@ client_socket.connect((SERVER_IP, SERVER_PORT))
 print(f"[*] Connected to server at {SERVER_IP}:{SERVER_PORT}")
 
 def send_message(message):
-    """Send a JSON message to the server."""
     try:
         data = json.dumps(message).encode("utf-8") + b"\n"
         client_socket.sendall(data)
@@ -33,7 +46,6 @@ def send_message(message):
         pass
 
 def receive_messages():
-    """Runs in a background thread — listens for messages from the server."""
     buffer = ""
     try:
         while True:
@@ -61,14 +73,14 @@ def receive_messages():
     print("[!] Disconnected from server.")
 
 # ============================================================
-# GUI — Drawing, Chat, and Cursor Tracking
+# GUI LOGIC
 # ============================================================
 prev_x = None
 prev_y = None
-current_color = "#000000"
+current_color = "#ffffff"
 brush_size = 3
 
-COLORS = ["#000000", "#ff0000", "#0000ff", "#00aa00", "#ff8800", "#aa00ff", "#ffffff"]
+COLORS = ["#ffffff", "#ff4d6a", "#4dabff", "#4dff91", "#ffaa4d", "#c084fc", "#ff6b9d", "#ffd700"]
 
 def on_mouse_press(event):
     global prev_x, prev_y
@@ -79,11 +91,11 @@ def on_mouse_drag(event):
     if prev_x is None:
         return
     x, y = event.x, event.y
-    canvas.create_line(prev_x, prev_y, x, y, fill=current_color, width=brush_size, capstyle=tk.ROUND)
-
-    message = {"type": "draw", "x1": prev_x, "y1": prev_y, "x2": x, "y2": y, "color": current_color, "width": brush_size}
+    canvas.create_line(prev_x, prev_y, x, y, fill=current_color, width=brush_size,
+                       capstyle=tk.ROUND, smooth=True)
+    message = {"type": "draw", "x1": prev_x, "y1": prev_y, "x2": x, "y2": y,
+               "color": current_color, "width": brush_size}
     send_message(message)
-
     prev_x, prev_y = x, y
 
 def on_mouse_release(event):
@@ -96,7 +108,7 @@ def on_mouse_move(event):
 
 def draw_on_canvas(msg):
     canvas.create_line(msg["x1"], msg["y1"], msg["x2"], msg["y2"],
-                       fill=msg["color"], width=msg["width"], capstyle=tk.ROUND)
+                       fill=msg["color"], width=msg["width"], capstyle=tk.ROUND, smooth=True)
 
 remote_cursor_id = None
 remote_cursor_label_id = None
@@ -109,15 +121,19 @@ def show_remote_cursor(msg):
         canvas.delete(remote_cursor_label_id)
     x, y = msg["x"], msg["y"]
     r = 6
-    remote_cursor_id = canvas.create_oval(x - r, y - r, x + r, y + r, fill="#ff4444", outline="#cc0000", width=2)
-    remote_cursor_label_id = canvas.create_text(x + 12, y - 12, text=msg.get("name", "Peer"),
-                                                 fill="#ff4444", font=("Arial", 9, "bold"), anchor="w")
+    remote_cursor_id = canvas.create_oval(x - r, y - r, x + r, y + r,
+                                           fill="#ff4d6a", outline="#ff6b8a", width=2)
+    remote_cursor_label_id = canvas.create_text(x + 14, y - 14, text=msg.get("name", "Peer"),
+                                                 fill="#ff4d6a", font=("Arial", 9, "bold"), anchor="w")
 
 def pick_color(color):
     global current_color
     current_color = color
     for btn, c in color_buttons:
-        btn.config(relief=tk.SUNKEN if c == current_color else tk.RAISED)
+        if c == current_color:
+            btn.config(highlightbackground=ACCENT, highlightthickness=3, relief=tk.FLAT)
+        else:
+            btn.config(highlightbackground=BG_MEDIUM, highlightthickness=1, relief=tk.FLAT)
 
 def clear_canvas():
     canvas.delete("all")
@@ -138,7 +154,10 @@ def send_chat(event=None):
 
 def show_chat_message(msg):
     chat_log.config(state=tk.NORMAL)
-    chat_log.insert(tk.END, f"{msg['name']}: {msg['text']}\n")
+    name = msg["name"]
+    text = msg["text"]
+    chat_log.insert(tk.END, f"{name}", "name")
+    chat_log.insert(tk.END, f": {text}\n", "message")
     chat_log.see(tk.END)
     chat_log.config(state=tk.DISABLED)
 
@@ -147,44 +166,68 @@ def show_chat_message(msg):
 # ============================================================
 root = tk.Tk()
 root.title("P2P Whiteboard - Client")
-root.configure(bg="#f0f0f0")
+root.configure(bg=BG_DARK)
 
-# --- Top toolbar ---
-toolbar = tk.Frame(root, bg="#e0e0e0", pady=5, padx=10)
+# --- Title bar ---
+title_bar = tk.Frame(root, bg=BG_DARK, pady=8, padx=15)
+title_bar.pack(side=tk.TOP, fill=tk.X)
+
+tk.Label(title_bar, text="P2P Whiteboard", font=("Arial", 16, "bold"),
+         bg=BG_DARK, fg=FG_TEXT).pack(side=tk.LEFT)
+
+tk.Label(title_bar, text="CLIENT", font=("Arial", 10, "bold"),
+         bg="#4dabff", fg="white", padx=8, pady=2).pack(side=tk.LEFT, padx=(10, 0))
+
+# --- Toolbar ---
+toolbar = tk.Frame(root, bg=BG_MEDIUM, pady=8, padx=15)
 toolbar.pack(side=tk.TOP, fill=tk.X)
 
-tk.Label(toolbar, text="Colors:", bg="#e0e0e0", font=("Arial", 10)).pack(side=tk.LEFT, padx=(0, 5))
+tk.Label(toolbar, text="Brush:", bg=BG_MEDIUM, fg=FG_DIM,
+         font=("Arial", 10)).pack(side=tk.LEFT, padx=(0, 8))
 
 color_buttons = []
 for color in COLORS:
-    btn = tk.Button(toolbar, bg=color, width=3, height=1,
-                    relief=tk.SUNKEN if color == current_color else tk.RAISED,
+    btn = tk.Button(toolbar, bg=color, activebackground=color, width=2, height=1,
+                    relief=tk.FLAT, bd=0,
+                    highlightbackground=ACCENT if color == current_color else BG_MEDIUM,
+                    highlightthickness=3 if color == current_color else 1,
                     command=lambda c=color: pick_color(c))
-    btn.pack(side=tk.LEFT, padx=1)
+    btn.pack(side=tk.LEFT, padx=2)
     color_buttons.append((btn, color))
 
-tk.Label(toolbar, text="  Size:", bg="#e0e0e0", font=("Arial", 10)).pack(side=tk.LEFT, padx=(10, 5))
+tk.Frame(toolbar, width=2, height=24, bg=BORDER_COLOR).pack(side=tk.LEFT, padx=12)
 
-def on_size_change(val):
+tk.Label(toolbar, text="Size:", bg=BG_MEDIUM, fg=FG_DIM,
+         font=("Arial", 10)).pack(side=tk.LEFT, padx=(0, 5))
+
+def set_brush_size(val):
     global brush_size
     brush_size = int(float(val))
 
 size_slider = tk.Scale(toolbar, from_=1, to=20, orient=tk.HORIZONTAL, length=120,
-                       bg="#e0e0e0", highlightthickness=0, command=on_size_change)
+                       bg=BG_MEDIUM, fg=FG_TEXT, troughcolor=BG_LIGHT,
+                       highlightthickness=0, bd=0, activebackground=ACCENT,
+                       command=set_brush_size)
 size_slider.set(brush_size)
 size_slider.pack(side=tk.LEFT)
 
-clear_btn = tk.Button(toolbar, text="Clear All", bg="#ff6666", fg="white",
-                      font=("Arial", 10, "bold"), command=clear_canvas, padx=10)
+clear_btn = tk.Button(toolbar, text="Clear All", bg=DANGER, fg="white",
+                      font=("Arial", 10, "bold"), relief=tk.FLAT,
+                      activebackground="#ff6b7a", activeforeground="white",
+                      command=clear_canvas, padx=12, pady=2, cursor="hand2")
 clear_btn.pack(side=tk.RIGHT, padx=5)
 
-# --- Main area: Canvas + Chat ---
-main_frame = tk.Frame(root)
-main_frame.pack(fill=tk.BOTH, expand=True)
+# --- Main area ---
+main_frame = tk.Frame(root, bg=BG_DARK)
+main_frame.pack(fill=tk.BOTH, expand=True, padx=8, pady=(4, 8))
 
-# Canvas
-canvas = tk.Canvas(main_frame, bg="white", cursor="crosshair")
-canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+# Canvas with border
+canvas_border = tk.Frame(main_frame, bg=BORDER_COLOR, padx=2, pady=2)
+canvas_border.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 6))
+
+canvas = tk.Canvas(canvas_border, bg=CANVAS_BG, cursor="crosshair",
+                   highlightthickness=0)
+canvas.pack(fill=tk.BOTH, expand=True)
 
 canvas.bind("<Button-1>", on_mouse_press)
 canvas.bind("<B1-Motion>", on_mouse_drag)
@@ -192,35 +235,58 @@ canvas.bind("<ButtonRelease-1>", on_mouse_release)
 canvas.bind("<Motion>", on_mouse_move)
 
 # Chat sidebar
-chat_frame = tk.Frame(main_frame, width=250, bg="#f5f5f5")
+chat_frame = tk.Frame(main_frame, width=260, bg=BG_MEDIUM)
 chat_frame.pack(side=tk.RIGHT, fill=tk.Y)
 chat_frame.pack_propagate(False)
 
-tk.Label(chat_frame, text="Chat", font=("Arial", 12, "bold"), bg="#f5f5f5").pack(pady=5)
+chat_header = tk.Frame(chat_frame, bg=BG_MEDIUM, pady=8)
+chat_header.pack(fill=tk.X, padx=12)
+tk.Label(chat_header, text="Chat", font=("Arial", 13, "bold"),
+         bg=BG_MEDIUM, fg=FG_TEXT).pack(side=tk.LEFT)
 
-chat_log = tk.Text(chat_frame, state=tk.DISABLED, wrap=tk.WORD, font=("Arial", 10),
-                    bg="white", height=20)
-chat_log.pack(fill=tk.BOTH, expand=True, padx=5, pady=(0, 5))
+tk.Frame(chat_frame, height=1, bg=BORDER_COLOR).pack(fill=tk.X, padx=12)
 
-chat_entry = tk.Entry(chat_frame, font=("Arial", 10))
-chat_entry.pack(fill=tk.X, padx=5, pady=(0, 5))
+chat_log = tk.Text(chat_frame, state=tk.DISABLED, wrap=tk.WORD,
+                    font=("Arial", 10), bg=CHAT_BG, fg=FG_TEXT,
+                    highlightthickness=0, bd=0, padx=10, pady=8,
+                    insertbackground=FG_TEXT, selectbackground=ACCENT)
+chat_log.tag_config("name", foreground=ACCENT, font=("Arial", 10, "bold"))
+chat_log.tag_config("message", foreground=FG_TEXT)
+chat_log.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+
+chat_input_frame = tk.Frame(chat_frame, bg=BG_MEDIUM)
+chat_input_frame.pack(fill=tk.X, padx=8, pady=(0, 10))
+
+chat_entry = tk.Entry(chat_input_frame, font=("Arial", 10),
+                      bg=BG_ENTRY, fg=FG_TEXT, insertbackground=FG_TEXT,
+                      relief=tk.FLAT, highlightthickness=1,
+                      highlightcolor=ACCENT, highlightbackground=BORDER_COLOR)
+chat_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=6, padx=(0, 6))
 chat_entry.bind("<Return>", send_chat)
 
-send_btn = tk.Button(chat_frame, text="Send", command=send_chat, bg="#4488ff", fg="white",
-                     font=("Arial", 10, "bold"))
-send_btn.pack(fill=tk.X, padx=5, pady=(0, 5))
+send_btn = tk.Button(chat_input_frame, text="Send", command=send_chat,
+                     bg=ACCENT, fg="white", font=("Arial", 10, "bold"),
+                     relief=tk.FLAT, activebackground=ACCENT_HOVER,
+                     activeforeground="white", padx=14, pady=4, cursor="hand2")
+send_btn.pack(side=tk.RIGHT)
 
 # --- Status bar ---
-status = tk.Label(root, text=f"Connected to {SERVER_IP}:{SERVER_PORT}", bg="#333333", fg="white",
-                  anchor="w", padx=10, font=("Arial", 9))
-status.pack(side=tk.BOTTOM, fill=tk.X)
+status_bar = tk.Frame(root, bg=BG_LIGHT, pady=5, padx=15)
+status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+
+tk.Label(status_bar, text="●", fg="#4dff91", bg=BG_LIGHT,
+         font=("Arial", 10)).pack(side=tk.LEFT)
+status = tk.Label(status_bar, bg=BG_LIGHT, fg=FG_DIM, font=("Arial", 9),
+                  text=f"  Connected to {SERVER_IP}:{SERVER_PORT}")
+status.pack(side=tk.LEFT)
 
 # ============================================================
-# START EVERYTHING
+# START
 # ============================================================
 recv_thread = threading.Thread(target=receive_messages, daemon=True)
 recv_thread.start()
 
-root.geometry("1000x600")
+root.geometry("1100x650")
+root.minsize(800, 500)
 root.mainloop()
 client_socket.close()
